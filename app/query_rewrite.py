@@ -44,6 +44,7 @@ def rewrite(query: str, cfg: Dict) -> str:
         cfg.get("query_rewrite", {}).get("model")
         or cfg.get("answer", {}).get("model")
         or cfg.get("models", {}).get("chat")
+        or os.getenv("RAG_CHAT_MODEL")
     )
     if not model:
         print("[rewrite] No model configured; returning original query.")

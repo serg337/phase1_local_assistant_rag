@@ -3,8 +3,12 @@ import re
 from typing import Any, Dict
 
 import yaml
+from dotenv import load_dotenv
 
-_ENV_VAR_PATTERN = re.compile(r"^\$\{(.+?)\}$")
+_ENV_PATTERN = re.compile(r"\$\{([^}]+)\}")
+
+# Load .env at import so downstream callers automatically see variables.
+load_dotenv()
 
 
 def load_yaml_with_env(path: str) -> Dict[str, Any]:
@@ -23,11 +27,12 @@ def _expand_env_vars(node: Any) -> Any:
     if isinstance(node, list):
         return [_expand_env_vars(item) for item in node]
     if isinstance(node, str):
-        match = _ENV_VAR_PATTERN.match(node)
-        if match:
+        def _replace(match: re.Match[str]) -> str:
             var = match.group(1)
             value = os.getenv(var)
             if value is None:
                 raise ValueError(f"Environment variable '{var}' not set.")
             return value
+
+        return _ENV_PATTERN.sub(_replace, node)
     return node

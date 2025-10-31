@@ -232,22 +232,20 @@ def hybrid_search(
         selected = reranker.apply(query, selected, rr_topk)
 
     # 5) Stats
-    # Prefer rerank_score > fusion_score > dense score for an average signal
-    agg_scores: List[float] = []
-    for it in selected:
-        if "rerank_score" in it:
-            agg_scores.append(float(it["rerank_score"]))
-        elif "fusion_score" in it:
-            agg_scores.append(float(it["fusion_score"]))
-        else:
-            agg_scores.append(float(it.get("score", 0.0)))
+    per_floor = float(_cfg_get(cfg, "retrieval.min_similarity", 0.32))
+    avg_floor = float(_cfg_get(cfg, "retrieval.min_avg_topk_similarity", 0.35))
 
+    def _score_for_stats(item: Dict[str, Any]) -> float:
+        if "rerank_score" in item:
+            return float(item["rerank_score"])
+        if "fusion_score" in item:
+            return float(item["fusion_score"])
+        return float(item.get("score", 0.0))
+
+    agg_scores = [_score_for_stats(it) for it in selected]
     avg_signal = _avg(agg_scores) if agg_scores else 0.0
-    # Weakness heuristic: no candidates OR avg dense similarity very low
-    # (You can tune this; we use confidence thresholds as a guide)
-    th_high = float(_cfg_get(cfg, "answering.confidence.thresholds.high", 0.62))
-    th_med = float(_cfg_get(cfg, "answering.confidence.thresholds.medium", 0.48))
-    weak = (len(selected) == 0) or (avg_signal < min(th_med, 0.5) and avg_sim_dense < min(th_med, 0.5))
+    below_floor = all(score < per_floor for score in agg_scores) if agg_scores else True
+    weak = (len(selected) == 0) or (avg_signal < avg_floor) or below_floor
 
     stats = RetrieveStats(
         selected=len(selected),
@@ -279,14 +277,17 @@ def retrieve(query: str, cfg: Dict[str, Any], vs: Optional[VectorStore] = None) 
     else:
         dense_hits = chroma_search(query, cfg, store)
         # Stats mimic
+        per_floor = float(_cfg_get(cfg, "retrieval.min_similarity", 0.32))
+        avg_floor = float(_cfg_get(cfg, "retrieval.min_avg_topk_similarity", 0.35))
         scores = [float(h.get("score", 0.0)) for h in dense_hits[: _cfg_get(cfg, "retrieval.top_k", 5)]]
         avg_sim = _avg(scores) if scores else 0.0
         chunks = dense_hits[: _cfg_get(cfg, "retrieval.top_k", 5)]
+        below_floor = all(score < per_floor for score in scores) if scores else True
         stats = RetrieveStats(
             selected=len(chunks),
             requested=int(_cfg_get(cfg, "retrieval.top_k", 5)),
             avg_sim=avg_sim,
-            weak=(len(chunks) == 0 or avg_sim < float(_cfg_get(cfg, "answering.confidence.thresholds.medium", 0.48))),
+            weak=(len(chunks) == 0 or avg_sim < avg_floor or below_floor),
         )
 
     # Build prompt payload

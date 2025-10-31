@@ -295,7 +295,7 @@ def answer_query(
     context = retrieval_payload.get("context", "")
 
     answer_cfg = cfg.get("answer", {}) or {}
-    model_name = answer_cfg.get("model")
+    model_name = answer_cfg.get("model") or os.getenv("RAG_CHAT_MODEL")
     if not model_name:
         raise ValueError("answer.model must be set in configs/rag.yaml")
     max_tokens = int(answer_cfg.get("max_tokens", 512))
