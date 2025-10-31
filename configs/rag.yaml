@@ -1,0 +1,138 @@
+# RAG CONFIG — Phase 1 (pragmatic defaults)
+# Purpose: single source of truth for ingest → embed → store → retrieve → answer.
+version: "1.2.0"
+
+# -----------------------------
+# DATA SOURCES (documentation only; ingest scans data/raw)
+# -----------------------------
+data:
+  sources:
+    - id: accountability_leadership
+      path: "data/raw/accountability_leadership.md"
+      domain: "leadership"
+      source: "framework"
+    - id: auftragnstaktik_mindset # NOTE: filename on disk is 'auftragnstaktik_mindset.md'
+      path: "data/raw/auftragnstaktik_mindset.md"
+      domain: "mindset"
+      source: "framework"
+    - id: character_personal_bio
+      path: "data/raw/character_personal_bio.md"
+      domain: "character"
+      source: "personal"
+    - id: character_professional_bio
+      path: "data/raw/character_professional_bio.md"
+      domain: "character"
+      source: "professional"
+
+# -----------------------------
+# INGESTION (used by app/ingest.py)
+# -----------------------------
+ingestion:
+  data_raw_dir: "data/raw"
+  allowed_ext: [".md", ".txt", ".pdf"]
+  chunk_size: 450
+  chunk_overlap: 50
+  # optional: write pre-embedded docs for debugging
+  # output_jsonl: "outputs/ingested_chunks.jsonl"
+
+# -----------------------------
+# EMBEDDINGS (used by app/embeddings.py & app/store.py)
+# -----------------------------
+embeddings:
+  runner: "local" # "local" | "vllm-embeddings" (future)
+  model: "BAAI/bge-base-en-v1.5" # alt: BAAI/bge-small-en-v1.5
+  batch_size: 64
+  normalize: true
+  device: "cpu" # set to "cuda" if you want GPU embeddings
+
+# -----------------------------
+# VECTOR STORE (Chroma; used by app/store.py)
+# -----------------------------
+store:
+  collection_name: "phase1_brain"
+  persist_directory: "data/chroma"
+  distance: "cosine" # "cosine" | "l2" | "ip"
+  # NEW: chunk cache used by BM25 / hybrid retrieval to avoid re-chunking
+  chunk_cache: "data/chunk_cache.jsonl"
+
+# -----------------------------
+# RETRIEVAL (used by app/retrieve.py)
+# -----------------------------
+retrieval:
+  top_k: 5
+  strategy: "mmr" # "topk" | "mmr"
+  mmr_lambda: 0.5 # 0 = relevance-only, 1 = diversity-heavy
+  pool_multiplier: 4 # candidate pool = top_k * multiplier
+  where: {} # must be an object; avoid null/None
+  max_context_tokens: 1600
+  separator: "\n\n---\n\n"
+  min_similarity: 0.32 # per-chunk similarity floor
+  min_avg_topk_similarity: 0.35 # average similarity floor across selected k
+
+  # NEW — Hybrid retrieval (dense + BM25) with fusion
+  hybrid:
+    enabled: true
+    dense_k: 8 # candidates from Chroma
+    bm25_k: 12 # candidates from BM25
+    fuse: "reciprocal_rank_fusion" # or "sum_zscore"
+
+  # NEW — Optional local reranker (e.g., BGE); leave disabled if deps not installed
+  rerank:
+    enabled: false
+    model: "bge-reranker-base" # only used if enabled=true
+    top_k: 5
+
+# -----------------------------
+# ANSWERING (used by app/rag_answer.py)
+# -----------------------------
+answer:
+  model: "mistralai/Mistral-7B-Instruct-v0.2" # must match vLLM serve model
+  max_tokens: 512
+  temperature: 0.2
+  top_p: 1.0
+  schema: "answer_v1"
+  citations: true
+  format: "json"
+
+  # NEW — Confidence reporting based on retrieval/rerank signals
+  confidence:
+    method: "score_based"
+    thresholds:
+      high: 0.62
+      medium: 0.48
+
+# -----------------------------
+# QUERY REWRITE (used by app/query_rewrite.py)
+# -----------------------------
+query_rewrite:
+  enabled: true
+  max_tokens: 128
+  temperature: 0.2
+
+# -----------------------------
+# VLLM SERVER (OpenAI-compatible endpoints)
+# -----------------------------
+vllm:
+  base_url: "http://127.0.0.1:8000"
+  endpoints:
+    chat_completions: "/v1/chat/completions"
+    embeddings: "/v1/embeddings"
+
+# -----------------------------
+# GUARDS / LOGGING / OUTPUTS
+# -----------------------------
+guards:
+  enforce_similarity_threshold: true
+  refuse_out_of_scope: true
+
+logging:
+  level: "INFO"
+  file: "logs/rag.log"
+  events:
+    log_retrieval_scores: true
+    log_selected_chunks: true
+    log_refusals: true
+
+outputs:
+  dir: "outputs"
+  filename_pattern: "answer_{yyyy-mm-dd_HHMMSS}.json"

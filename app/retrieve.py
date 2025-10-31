@@ -1,0 +1,340 @@
+# app/retrieve.py
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Tuple
+
+from app.bm25 import BM25Index
+from app.config_loader import load_yaml_with_env
+from app.hybrid_retriever import FUSERS
+from app.store import VectorStore  # your existing vector store wrapper
+try:
+    from app.rerank import Reranker  # optional
+except Exception:
+    Reranker = None  # type: ignore
+
+
+# ----------------------------
+# Data shapes used internally
+# ----------------------------
+# Dense hits expected shape (from VectorStore.search):
+#   { "text": str, "metadata": {doc_id, chunk_id, rel_path, source, ...}, "score": float }
+#
+# BM25 docs (for indexing):
+#   { "doc_id": str, "chunk_id": str, "text": str, "source": str, "metadata": {...} }
+#
+# Fused items we return to caller keep a unified shape with optional fields:
+#   { "text", "metadata", "score"?, "bm25_score"?, "fusion_score"?, "rerank_score"?, "source" }
+
+
+@dataclass
+class RetrieveStats:
+    selected: int
+    requested: int
+    avg_sim: float
+    weak: bool
+
+
+# ----------------------------
+# Helpers
+# ----------------------------
+def _cfg_get(cfg: Dict[str, Any], path: str, default: Any = None) -> Any:
+    node = cfg
+    for key in path.split("."):
+        if not isinstance(node, dict) or key not in node:
+            return default
+        node = node[key]
+    return node
+
+
+def _chunk_key(meta: Dict[str, Any]) -> str:
+    return f"{meta.get('doc_id','')}::{meta.get('chunk_id','')}"
+
+
+def _ensure_list(x: Any) -> List[Any]:
+    return x if isinstance(x, list) else [x]
+
+
+def _avg(values: List[float]) -> float:
+    return sum(values) / max(1, len(values))
+
+
+def _format_context(chunks: List[Dict[str, Any]]) -> str:
+    """
+    Human-and-model-friendly context pack with lightweight provenance headers.
+    """
+    lines: List[str] = []
+    for i, ch in enumerate(chunks, start=1):
+        m = ch.get("metadata", {}) or {}
+        src = m.get("source") or m.get("rel_path") or "unknown"
+        did = m.get("doc_id", "doc")
+        cid = m.get("chunk_id", "0")
+        lines.append(f"### Source: {did} (chunk {cid}) [{src}]")
+        lines.append(ch.get("text", "").strip())
+        lines.append("")  # blank line
+    return "\n".join(lines).strip()
+
+
+def _make_citations(chunks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    cites: List[Dict[str, Any]] = []
+    for ch in chunks:
+        m = ch.get("metadata", {}) or {}
+        cites.append(
+            {
+                "source_id": m.get("doc_id"),
+                "chunk_index": m.get("chunk_id"),
+                "rel_path": m.get("rel_path") or m.get("source"),
+            }
+        )
+    return cites
+
+
+# ----------------------------
+# Dense (Chroma) retrieval
+# ----------------------------
+def chroma_search(
+    query: str,
+    cfg: Dict[str, Any],
+    vs: VectorStore,
+    k: Optional[int] = None,
+) -> List[Dict[str, Any]]:
+    top_k = int(k or _cfg_get(cfg, "retrieval.top_k", 5))
+    where = _cfg_get(cfg, "retrieval.where", {}) or {}
+    where_doc = _cfg_get(cfg, "retrieval.where_document", {}) or {}
+    metric = (
+        _cfg_get(cfg, "store.metric")
+        or _cfg_get(cfg, "store.distance")
+        or _cfg_get(cfg, "store.chroma.metric")
+    )
+
+    # Expect VectorStore.search to return a list of {text, metadata, score}
+    dense_hits = vs.search(
+        query=query,
+        k=top_k,
+        where=where,
+        where_document=where_doc,
+        metric=metric,
+    )
+    # Ensure minimal fields
+    for h in dense_hits:
+        h.setdefault("metadata", {})
+        if "source" not in h and h["metadata"].get("rel_path"):
+            h["source"] = h["metadata"]["rel_path"]
+    return dense_hits
+
+
+# ----------------------------
+# BM25: load docs from cache and search
+# ----------------------------
+def _load_bm25_docs_from_cache(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
+    cache_path = _cfg_get(cfg, "store.chunk_cache", "./data/chunk_cache.jsonl")
+    if not os.path.exists(cache_path):
+        return []
+    docs: List[Dict[str, Any]] = []
+    with open(cache_path, "r", encoding="utf-8") as f:
+        for line in f:
+            try:
+                rec = json.loads(line)
+                # Normalize fields
+                docs.append(
+                    {
+                        "doc_id": rec.get("doc_id"),
+                        "chunk_id": rec.get("chunk_id"),
+                        "text": rec.get("text", ""),
+                        "source": rec.get("source") or rec.get("rel_path"),
+                        "metadata": rec.get("metadata", {}),
+                    }
+                )
+            except Exception:
+                continue
+    return docs
+
+
+def bm25_search(
+    query: str,
+    cfg: Dict[str, Any],
+    bm25_index: Optional[BM25Index] = None,
+    k: Optional[int] = None,
+) -> Tuple[List[Dict[str, Any]], Optional[BM25Index]]:
+    """
+    Returns (hits, index). If index is None, builds it from cache for reuse by caller.
+    """
+    top_k = int(k or _cfg_get(cfg, "retrieval.hybrid.bm25_k", 12))
+    if bm25_index is None:
+        docs = _load_bm25_docs_from_cache(cfg)
+        if not docs:
+            return [], None
+        bm25_index = BM25Index(docs)
+
+    hits = bm25_index.search(query, k=top_k)
+    # Normalize to chunk-like shape for fusion compatibility
+    normed = []
+    for h in hits:
+        meta = h.get("metadata", {}) or {}
+        meta.setdefault("doc_id", h.get("doc_id"))
+        meta.setdefault("chunk_id", h.get("chunk_id"))
+        meta.setdefault("rel_path", h.get("source"))
+        normed.append(
+            {
+                "text": h.get("text", ""),
+                "metadata": meta,
+                "bm25_score": float(h.get("bm25_score", 0.0)),
+                "source": h.get("source"),
+            }
+        )
+    return normed, bm25_index
+
+
+# ----------------------------
+# Hybrid + fusion + optional rerank
+# ----------------------------
+def hybrid_search(
+    query: str,
+    cfg: Dict[str, Any],
+    vs: VectorStore,
+    bm25_index: Optional[BM25Index] = None,
+) -> Tuple[List[Dict[str, Any]], RetrieveStats, Optional[BM25Index]]:
+    """
+    Returns (selected_chunks, stats, bm25_index_for_reuse)
+    """
+    top_k = int(_cfg_get(cfg, "retrieval.top_k", 5))
+    dense_k = int(_cfg_get(cfg, "retrieval.hybrid.dense_k", max(8, top_k)))
+    bm25_k = int(_cfg_get(cfg, "retrieval.hybrid.bm25_k", max(12, top_k)))
+    use_hybrid = bool(_cfg_get(cfg, "retrieval.hybrid.enabled", True))
+    fuse_name = str(_cfg_get(cfg, "retrieval.hybrid.fuse", "reciprocal_rank_fusion"))
+
+    # 1) Dense first (from Chroma)
+    dense_hits = chroma_search(query, cfg, vs, k=dense_k)
+    dense_scores = [float(h.get("score", 0.0)) for h in dense_hits]
+    avg_sim_dense = _avg(dense_scores) if dense_scores else 0.0
+
+    # 2) BM25 (if enabled and cache/index exists)
+    bm_hits: List[Dict[str, Any]] = []
+    if use_hybrid:
+        bm_hits, bm25_index = bm25_search(query, cfg, bm25_index, k=bm25_k)
+
+    # 3) Fuse
+    if use_hybrid and bm_hits:
+        fuser = FUSERS.get(fuse_name, FUSERS["reciprocal_rank_fusion"])
+        fused = fuser(dense_hits, bm_hits, k=top_k)
+        selected = fused
+    else:
+        selected = dense_hits[:top_k]
+
+    # 4) Optional rerank
+    if bool(_cfg_get(cfg, "retrieval.rerank.enabled", False)) and Reranker is not None:
+        rr_model = _cfg_get(cfg, "retrieval.rerank.model", None)
+        rr_topk = int(_cfg_get(cfg, "retrieval.rerank.top_k", top_k))
+        reranker = Reranker(rr_model)
+        selected = reranker.apply(query, selected, rr_topk)
+
+    # 5) Stats
+    # Prefer rerank_score > fusion_score > dense score for an average signal
+    agg_scores: List[float] = []
+    for it in selected:
+        if "rerank_score" in it:
+            agg_scores.append(float(it["rerank_score"]))
+        elif "fusion_score" in it:
+            agg_scores.append(float(it["fusion_score"]))
+        else:
+            agg_scores.append(float(it.get("score", 0.0)))
+
+    avg_signal = _avg(agg_scores) if agg_scores else 0.0
+    # Weakness heuristic: no candidates OR avg dense similarity very low
+    # (You can tune this; we use confidence thresholds as a guide)
+    th_high = float(_cfg_get(cfg, "answering.confidence.thresholds.high", 0.62))
+    th_med = float(_cfg_get(cfg, "answering.confidence.thresholds.medium", 0.48))
+    weak = (len(selected) == 0) or (avg_signal < min(th_med, 0.5) and avg_sim_dense < min(th_med, 0.5))
+
+    stats = RetrieveStats(
+        selected=len(selected),
+        requested=top_k,
+        avg_sim=avg_signal if selected else 0.0,
+        weak=weak,
+    )
+    return selected, stats, bm25_index
+
+
+# ----------------------------
+# Public entrypoint used by rag_answer.py
+# ----------------------------
+def retrieve(query: str, cfg: Dict[str, Any], vs: Optional[VectorStore] = None) -> Dict[str, Any]:
+    """
+    Returns:
+      {
+        "context": str,                           # packed context for prompting
+        "citations": [{"source_id","chunk_index","rel_path"}, ...],
+        "stats": {"selected":int,"requested":int,"avg_sim":float,"weak":bool}
+      }
+    """
+    store = vs or VectorStore(cfg)
+    use_hybrid = bool(_cfg_get(cfg, "retrieval.hybrid.enabled", True))
+
+    # Run hybrid pipeline (fallback to dense-only if hybrid disabled or cache missing)
+    if use_hybrid:
+        chunks, stats, _ = hybrid_search(query, cfg, store, bm25_index=None)
+    else:
+        dense_hits = chroma_search(query, cfg, store)
+        # Stats mimic
+        scores = [float(h.get("score", 0.0)) for h in dense_hits[: _cfg_get(cfg, "retrieval.top_k", 5)]]
+        avg_sim = _avg(scores) if scores else 0.0
+        chunks = dense_hits[: _cfg_get(cfg, "retrieval.top_k", 5)]
+        stats = RetrieveStats(
+            selected=len(chunks),
+            requested=int(_cfg_get(cfg, "retrieval.top_k", 5)),
+            avg_sim=avg_sim,
+            weak=(len(chunks) == 0 or avg_sim < float(_cfg_get(cfg, "answering.confidence.thresholds.medium", 0.48))),
+        )
+
+    # Build prompt payload
+    context = _format_context(chunks)
+    citations = _make_citations(chunks)
+    payload = {
+        "context": context,
+        "citations": citations,
+        "stats": {
+            "selected": stats.selected,
+            "requested": stats.requested,
+            "avg_sim": stats.avg_sim,
+            "weak": stats.weak,
+        },
+    }
+    # Optional: print a concise retrieval preview (keeps your prior CLI vibe)
+    try:
+        print(f"Selected {stats.selected} chunks | avg_sim={stats.avg_sim:.3f} | weak={stats.weak}\n\n--- Context Preview ---\n\n{context[:800]}{'...' if len(context) > 800 else ''}\n")
+    except Exception:
+        pass
+
+    return payload
+
+
+# ----------------------------
+# CLI
+# ----------------------------
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Inspect retrieval outputs for a query.")
+    ap.add_argument("--config", "-c", default="configs/rag.yaml", help="Path to RAG config YAML.")
+    ap.add_argument("--query", "-q", required=True, help="User query to retrieve against.")
+    ap.add_argument(
+        "--top-k",
+        type=int,
+        default=None,
+        dest="top_k",
+        help="Override retrieval.top_k for this run.",
+    )
+    args = ap.parse_args()
+
+    cfg = load_yaml_with_env(args.config)
+    if args.top_k is not None:
+        cfg.setdefault("retrieval", {})["top_k"] = int(args.top_k)
+
+    payload = retrieve(args.query, cfg)
+    print(json.dumps(payload, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

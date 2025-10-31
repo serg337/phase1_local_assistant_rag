@@ -1,0 +1,6 @@
+- q: "Core ideas of accountability leadership?"
+expected_terms: ["ownership", "responsibility", "clarity", "feedback", "cadence"]
+expect_doc_ids: ["accountability_leadership"]
+- q: "Auftragstaktik pillars"
+expected_terms: ["intent", "autonomy", "trust"]
+expect_doc_ids: ["auftragstaktik_mindset"]

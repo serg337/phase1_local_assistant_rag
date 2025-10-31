@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.venv/
+.venv*/
+.env
+
+
+# Environments / Conda
+*.conda
+*.log
+
+
+# OS
+.DS_Store
+Thumbs.db
+
+
+# Data
+/data/chroma/
+/data/raw/*
+!data/raw/README.md
+
+
+# IDE
+.vscode/
+.idea/
+
+
+# Docker
+Dockerfile*
+/docker/*.env
+
+
+# Notebook checkpoints
+.ipynb_checkpoints/.env
+__pycache__/
+.env.*
+*.env
+.env
+.env.*
+*.env
+__pycache__/
