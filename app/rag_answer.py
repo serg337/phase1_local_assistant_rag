@@ -34,15 +34,20 @@ Notes:
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
+import time
 from typing import Any, Dict, List, Optional
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 from app.config_loader import load_yaml_with_env
+from app.prompts import PromptConfig, build_user_prompt, load_prompt_config
+from app.guardrails import enforce_guardrails, load_guardrail_config
+from app.cache import get_cache_manager
 from app.query_rewrite import rewrite
 from app.retrieve import retrieve
 from app.store import VectorStore
@@ -108,70 +113,6 @@ class AnswerSchema(BaseModel):
 # ----------------------------
 # Prompt assembly
 # ----------------------------
-SYSTEM_INSTRUCTIONS = """You are a careful assistant. Answer ONLY using the provided CONTEXT.
-- If the context is insufficient, respond with an abstention.
-- Keep the answer concise and grounded.
-- Never fabricate sources; cite only those provided."""
-
-
-def _build_user_prompt(query: str, retrieval_payload: Dict[str, Any]) -> str:
-    """
-    Build the user message content including packaged context and a strict JSON instruction.
-    """
-    ctx = retrieval_payload.get("context", "")
-    citations = retrieval_payload.get("citations", [])
-    stats = retrieval_payload.get("stats", {})
-    weak = bool(stats.get("weak", False))
-
-    # Instruction to force schema
-    schema_hint = (
-        "Return ONLY valid JSON with this exact schema:\n"
-        '{\n'
-        '  "answer": string,\n'
-        '  "citations": [{"source_id": string|null, "chunk_index": number|null, "rel_path": string|null}],\n'
-        '  "confidence": "low" | "medium" | "high",\n'
-        '  "abstained": boolean\n'
-        '}\n'
-        "Do not include extra fields. Do not include Markdown fences."
-    )
-
-    # Abstention nudge if retrieval considered weak
-    abstain_clause = (
-        "If the CONTEXT does not contain the answer or is too weak/ambiguous, set "
-        '"abstained": true, "answer": "", "confidence": "low", and return.'
-    )
-
-    # Provide citations list so model can mirror them back
-    # (We include the preview snippets in context packaging; here we only list structure)
-    citations_desc = "CITATIONS INDEX:\n" + "\n".join(
-        [
-            f"- source_id={c.get('source_id')}, chunk_index={c.get('chunk_index')}, rel_path={c.get('rel_path')}"
-            for c in citations
-        ]
-    )
-
-    user = f"""QUESTION:
-{query}
-
-{schema_hint}
-
-{abstain_clause}
-
-CONTEXT (use verbatim excerpts; do NOT invent):
-{ctx}
-
-{citations_desc}
-"""
-    # If retrieval is totally empty, we preemptively ask for abstention
-    if not ctx.strip():
-        user += "\nNO CONTEXT AVAILABLE. You must abstain per rules."
-
-    # If flagged weak by retriever, emphasize caution
-    if weak:
-        user += "\nRETRIEVAL FLAG: weak evidence. Prefer abstention over guessing."
-    return user
-
-
 # ----------------------------
 # Model call
 # ----------------------------
@@ -283,12 +224,25 @@ def answer_query(
     cfg: Dict[str, Any],
     vs: Optional[VectorStore] = None,
     debug: bool = False,
+    prompt_cfg: Optional[PromptConfig] = None,
 ) -> Dict[str, Any]:
     """
     Full RAG answer flow: rewrite → retrieve → generate → validate.
     Returns a dict with the final answer payload plus helpful metadata.
     """
     store = vs or VectorStore(cfg)
+    prompt_cfg = prompt_cfg or load_prompt_config(cfg)
+    guard_cfg = load_guardrail_config(cfg)
+    cache_manager = get_cache_manager(cfg)
+    answer_cache = getattr(cache_manager, "answer_cache", None)
+    rewrite_enabled = bool(cfg.get("query_rewrite", {}).get("enabled", True))
+    cache_key = None
+    if answer_cache is not None and not debug:
+        cache_key = json.dumps({"query": query, "rewrite_enabled": rewrite_enabled}, sort_keys=True)
+        cached_payload = answer_cache.get(cache_key)
+        if cached_payload is not None:
+            return copy.deepcopy(cached_payload)
+
     rewritten = rewrite(query, cfg)
     retrieval_payload = retrieve(rewritten, cfg, store)
     stats = retrieval_payload.get("stats", {}) or {}
@@ -311,16 +265,39 @@ def answer_query(
             "retrieval": stats,
         }
 
-    user_prompt = _build_user_prompt(query, retrieval_payload)
-    model_resp = _ask_model(
-        cfg=cfg,
-        model=model_name,
-        system_msg=SYSTEM_INSTRUCTIONS,
-        user_msg=user_prompt,
-        max_tokens=max_tokens,
-        temperature=temperature,
-        top_p=top_p,
-    )
+    user_prompt = build_user_prompt(query, retrieval_payload, prompt_cfg)
+    start_time = time.perf_counter()
+    try:
+        model_resp = _ask_model(
+            cfg=cfg,
+            model=model_name,
+            system_msg=prompt_cfg.system,
+            user_msg=user_prompt,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            top_p=top_p,
+        )
+    except httpx.HTTPStatusError as exc:
+        fallback = AnswerSchema(
+            answer="",
+            citations=[],
+            confidence="low",
+            abstained=True,
+        )
+        payload: Dict[str, Any] = {
+            "answer": fallback.model_dump(),
+            "query": {"original": query, "rewritten": rewritten},
+            "retrieval": stats,
+            "guardrails": {"triggered": False},
+            "timings": {"answer_ms": round((time.perf_counter() - start_time) * 1000, 2)},
+            "error": {
+                "type": "llm_unreachable",
+                "message": str(exc),
+            },
+        }
+        if debug:
+            payload["debug"] = {"prompt": {"system": prompt_cfg.system, "user": user_prompt}}
+        return payload
 
     raw_payload = _parse_answer_json(model_resp.get("text", ""))
     answer_obj = _coerce_answer(raw_payload)
@@ -340,15 +317,40 @@ def answer_query(
         abstained=abstained,
     ).model_dump()
 
+    # Guardrail pass
+    guardrail_reason: Optional[str] = None
+    answer_model = AnswerSchema(**final_answer)
+    answer_model, guardrail_reason = enforce_guardrails(answer_model, stats, guard_cfg)
+    final_answer = answer_model.model_dump()
+
+    total_ms = round((time.perf_counter() - start_time) * 1000, 2)
+    raw_model_data = model_resp.get("raw") if isinstance(model_resp, dict) else {}
+    if isinstance(raw_model_data, dict):
+        usage_info = raw_model_data.get("usage", {})
+        completion_tokens = usage_info.get("completion_tokens", 0) if isinstance(usage_info, dict) else usage_info or 0
+    else:
+        completion_tokens = 0
+    timings = {"answer_ms": total_ms}
+    if completion_tokens and total_ms:
+        timings["tokens_per_sec"] = round((completion_tokens / (total_ms / 1000.0)), 2)
+
     payload: Dict[str, Any] = {
         "answer": final_answer,
         "query": {"original": query, "rewritten": rewritten},
         "retrieval": stats,
+        "timings": timings,
     }
+    if guardrail_reason:
+        payload["guardrails"] = {"triggered": True, "reason": guardrail_reason}
+    else:
+        payload["guardrails"] = {"triggered": False}
+    if answer_cache is not None and cache_key is not None and not debug:
+        answer_cache.set(cache_key, copy.deepcopy(payload))
+
     if debug:
         payload["debug"] = {
             "prompt": {
-                "system": SYSTEM_INSTRUCTIONS,
+                "system": prompt_cfg.system,
                 "user": user_prompt,
             },
             "language_model_raw": model_resp.get("raw"),
@@ -380,11 +382,12 @@ def main() -> int:
     args = ap.parse_args()
 
     cfg = load_config(args.config)
+    prompt_cfg = load_prompt_config(cfg)
     if args.no_rewrite:
         cfg.setdefault("query_rewrite", {})["enabled"] = False
 
     store = VectorStore(cfg)
-    result = answer_query(args.query, cfg, store, debug=args.debug)
+    result = answer_query(args.query, cfg, store, debug=args.debug, prompt_cfg=prompt_cfg)
     print(json.dumps(result, indent=2))
     return 0
 

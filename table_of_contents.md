@@ -22,6 +22,33 @@
 - 🧩 Retrieval modes (k-NN, MMR, hybrid lexical+vector)
 - 💻 Micro-Exercise: annotate a doc set with “answerable/not” tags
 - 📦 Deliverable: `phase1_notes/mental_model_rag.md`
+  icro-Exercise: `/ask` + `/ingest` endpoints
+- 📦 Deliverable: `app/server.py` (optional), `docs/api.md`
+
+## MODULE 12 — Performance, Caching & Cost (Time) Control
+
+- ⚙️ Retrieval caching, prompt caching, answer caching (keying rules)
+- 🚀 Batch vs. single, streaming vs. non-streaming
+- 📈 Record tokens/sec, latency; compare embedding sizes
+- 💻 Micro-Exercise: enable cache → measure hit/miss benefits
+- 📦 Deliverable: `phase1_notes/perf_notes.md`
+
+## MODULE 13 — Operate It Like a Service (Monetizable)
+
+- 🧾 Offer design: “Private Content Brain” package & SLA
+- 🛠️ SOPs for updates, re-ingest, model swaps
+- 💶 Pricing templates (setup + monthly retainer)
+- 💻 Micro-Exercise: create a one-pager offer
+- 📦 Deliverable: `offer_onepager_phase1.md`
+
+## MODULE 14 — Extension Points & Roadmap (What’s Next)
+
+- 🧭 When to introduce Docker (client installs, portability)
+- 🧭 When to add LangChain/LlamaIndex (if/when complexity spikes)
+- 🧠 Routing to specialized prompts/models (preview of Phase 2)
+- 📦 Deliverable: `phase1_notes/roadmap.md`
+
+---
 
 ## MODULE 2 — Project Skeleton & Repo Hygiene
 
@@ -70,6 +97,14 @@
 - 🧩 Prompt templates: system + user + retrieved context
 - 💻 Micro-Exercise: implement `rag_answer()` end-to-end
 - 📦 Deliverable: `app/rag_answer.py` + golden-set tests
+
+## MODULE 8 — Evaluation: Does It Actually Know “Your World”?
+
+- 🎯 12-question QA set in `data/eval/qa_set.yaml`
+- 🧪 Metrics: hit rate, citation accuracy, abstain rate, latency snapshots
+- 📊 Confusion matrix to track abstain vs. answer behaviour
+- 💻 Micro-Exercise: `uv run --active python -m phase1_eval.run_eval`
+- 📦 Deliverable: `phase1_eval/latest_eval.json` + `phase1_eval/eval_report.md`
 
 ## MODULE 8 — Evaluation: Does It Actually Know “Your World”?
 

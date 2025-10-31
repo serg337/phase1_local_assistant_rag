@@ -28,8 +28,12 @@ def _expand_env_vars(node: Any) -> Any:
         return [_expand_env_vars(item) for item in node]
     if isinstance(node, str):
         def _replace(match: re.Match[str]) -> str:
-            var = match.group(1)
-            value = os.getenv(var)
+            expr = match.group(1)
+            if ":-" in expr:
+                var, default = expr.split(":-", 1)
+            else:
+                var, default = expr, None
+            value = os.getenv(var, default)
             if value is None:
                 raise ValueError(f"Environment variable '{var}' not set.")
             return value

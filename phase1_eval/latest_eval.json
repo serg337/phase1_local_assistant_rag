@@ -1,0 +1,629 @@
+{
+  "summary": {
+    "hit_rate": 0.36363636363636365,
+    "citation_accuracy": 1.0,
+    "abstain_rate": 0.16666666666666666,
+    "avg_latency_s": 5.362367896749674
+  },
+  "confusion_matrix": {
+    "tp": 1,
+    "fn": 0,
+    "tn": 10,
+    "fp": 1
+  },
+  "cases": [
+    {
+      "case_id": "accountability_pillars",
+      "question": "What are the core pillars of accountability leadership?",
+      "ideal_answer": "Personal responsibility, clarity of expectations, radical honesty, consistent follow-through, and growth mindset.",
+      "expected_sources": [
+        "accountability_leadership"
+      ],
+      "must_abstain": false,
+      "answer": {
+        "answer": "The core pillars of accountability leadership are: 1. Personal Responsibility, 2. Clarity of Expectations, 3. Radical Honesty & Transparency, 4. Consequences & Follow-Through, and 5. Growth Mindset & Development.",
+        "citations": [
+          {
+            "source_id": "accountability_leadership",
+            "chunk_index": 0,
+            "rel_path": "data/raw/accountability_leadership.md"
+          },
+          {
+            "source_id": "accountability_leadership",
+            "chunk_index": 1,
+            "rel_path": "data/raw/accountability_leadership.md"
+          },
+          {
+            "source_id": "accountability_leadership",
+            "chunk_index": 4,
+            "rel_path": "data/raw/accountability_leadership.md"
+          }
+        ],
+        "confidence": "low",
+        "abstained": false
+      },
+      "retrieval": {
+        "selected": 5,
+        "requested": 5,
+        "avg_sim": 0.24794921875,
+        "weak": true
+      },
+      "metrics": {
+        "hit": true,
+        "term_coverage": 1.0,
+        "citation_hit": true,
+        "abstained": false,
+        "latency_s": 20.374075968997204,
+        "matched_sources": [
+          "accountability_leadership"
+        ],
+        "extra_sources": []
+      }
+    },
+    {
+      "case_id": "accountability_daily",
+      "question": "List two daily practices that reinforce accountability leadership.",
+      "ideal_answer": "Start the day with intent and priorities, then close with reflection on wins, lessons, and next steps.",
+      "expected_sources": [
+        "accountability_leadership"
+      ],
+      "must_abstain": false,
+      "answer": {
+        "answer": "Begin the day with intent and priorities, Review commitments and progress regularly",
+        "citations": [
+          {
+            "source_id": "accountability_leadership",
+            "chunk_index": 4,
+            "rel_path": "data/raw/accountability_leadership.md"
+          }
+        ],
+        "confidence": "low",
+        "abstained": false
+      },
+      "retrieval": {
+        "selected": 5,
+        "requested": 5,
+        "avg_sim": -1.110546875,
+        "weak": true
+      },
+      "metrics": {
+        "hit": false,
+        "term_coverage": 0.4,
+        "citation_hit": true,
+        "abstained": false,
+        "latency_s": 2.8971561420003127,
+        "matched_sources": [
+          "accountability_leadership"
+        ],
+        "extra_sources": []
+      }
+    },
+    {
+      "case_id": "accountability_definition",
+      "question": "How does the document define accountability leadership?",
+      "ideal_answer": "It is ownership with dignity\u2014leading with responsibility, trust, and the courage to face reality.",
+      "expected_sources": [
+        "accountability_leadership"
+      ],
+      "must_abstain": false,
+      "answer": {
+        "answer": "Accountability leadership is the philosophy and practice of holding oneself and others responsible for actions, decisions, and outcomes. It is based on personal responsibility, clarity of expectations, radical honesty & transparency, consequences & follow-through, and a growth mindset.",
+        "citations": [
+          {
+            "source_id": "accountability_leadership",
+            "chunk_index": 0,
+            "rel_path": "data/raw/accountability_leadership.md"
+          },
+          {
+            "source_id": "accountability_leadership",
+            "chunk_index": 4,
+            "rel_path": "data/raw/accountability_leadership.md"
+          },
+          {
+            "source_id": "accountability_leadership",
+            "chunk_index": 1,
+            "rel_path": "data/raw/accountability_leadership.md"
+          },
+          {
+            "source_id": "auftragnstaktik_mindset",
+            "chunk_index": 1,
+            "rel_path": "data/raw/auftragnstaktik_mindset.md"
+          },
+          {
+            "source_id": "auftragnstaktik_mindset",
+            "chunk_index": 0,
+            "rel_path": "data/raw/auftragnstaktik_mindset.md"
+          }
+        ],
+        "confidence": "low",
+        "abstained": false
+      },
+      "retrieval": {
+        "selected": 5,
+        "requested": 5,
+        "avg_sim": -4.403515625,
+        "weak": true
+      },
+      "metrics": {
+        "hit": false,
+        "term_coverage": 0.3333333333333333,
+        "citation_hit": true,
+        "abstained": false,
+        "latency_s": 4.892541889999848,
+        "matched_sources": [
+          "accountability_leadership"
+        ],
+        "extra_sources": [
+          "auftragnstaktik_mindset"
+        ]
+      }
+    },
+    {
+      "case_id": "auftrag_principles",
+      "question": "Name three core principles of the Auftragstaktik mindset.",
+      "ideal_answer": "Clarity of intent, decentralized execution, and initiative at every level.",
+      "expected_sources": [
+        "auftragnstaktik_mindset"
+      ],
+      "must_abstain": false,
+      "answer": {
+        "answer": "Clarity of Intent, Decentralized Execution, Initiative at Every Level",
+        "citations": [
+          {
+            "source_id": "auftragnstaktik_mindset",
+            "chunk_index": 0,
+            "rel_path": "data/raw/auftragnstaktik_mindset.md"
+          },
+          {
+            "source_id": "auftragnstaktik_mindset",
+            "chunk_index": 1,
+            "rel_path": "data/raw/auftragnstaktik_mindset.md"
+          },
+          {
+            "source_id": "auftragnstaktik_mindset",
+            "chunk_index": 3,
+            "rel_path": "data/raw/auftragnstaktik_mindset.md"
+          }
+        ],
+        "confidence": "low",
+        "abstained": false
+      },
+      "retrieval": {
+        "selected": 5,
+        "requested": 5,
+        "avg_sim": 0.344580078125,
+        "weak": false
+      },
+      "metrics": {
+        "hit": true,
+        "term_coverage": 1.0,
+        "citation_hit": true,
+        "abstained": false,
+        "latency_s": 3.9909284160021343,
+        "matched_sources": [
+          "auftragnstaktik_mindset"
+        ],
+        "extra_sources": []
+      }
+    },
+    {
+      "case_id": "auftrag_behaviors",
+      "question": "Describe a daily practice encouraged by the Auftragstaktik mindset.",
+      "ideal_answer": "Start with mission clarity, communicate intent over control, trust others to execute, and reflect afterward.",
+      "expected_sources": [
+        "auftragnstaktik_mindset"
+      ],
+      "must_abstain": false,
+      "answer": {
+        "answer": "A daily practice encouraged by the Auftragstaktik mindset includes starting with mission clarity, asking 'What outcome matters? Why?', communicating intent instead of control, trusting others to execute, stepping back and intervening only when necessary, and reflecting and refining processes after execution.",
+        "citations": [
+          {
+            "source_id": "auftragnstaktik_mindset",
+            "chunk_index": 3,
+            "rel_path": "data/raw/auftragnstaktik_mindset.md"
+          }
+        ],
+        "confidence": "low",
+        "abstained": false
+      },
+      "retrieval": {
+        "selected": 5,
+        "requested": 5,
+        "avg_sim": -1.4163330078125,
+        "weak": true
+      },
+      "metrics": {
+        "hit": true,
+        "term_coverage": 1.0,
+        "citation_hit": true,
+        "abstained": false,
+        "latency_s": 3.413538737997442,
+        "matched_sources": [
+          "auftragnstaktik_mindset"
+        ],
+        "extra_sources": []
+      }
+    },
+    {
+      "case_id": "personal_values",
+      "question": "What core values anchor the personal bio?",
+      "ideal_answer": "Responsibility, integrity, courage, continuous improvement, and service.",
+      "expected_sources": [
+        "character_personal_bio"
+      ],
+      "must_abstain": false,
+      "answer": {
+        "answer": "Responsibility and Integrity",
+        "citations": [
+          {
+            "source_id": "character_personal_bio",
+            "chunk_index": 0,
+            "rel_path": null
+          }
+        ],
+        "confidence": "low",
+        "abstained": false
+      },
+      "retrieval": {
+        "selected": 5,
+        "requested": 5,
+        "avg_sim": -1.54375,
+        "weak": true
+      },
+      "metrics": {
+        "hit": false,
+        "term_coverage": 0.4,
+        "citation_hit": true,
+        "abstained": false,
+        "latency_s": 2.422059647000424,
+        "matched_sources": [
+          "character_personal_bio"
+        ],
+        "extra_sources": []
+      }
+    },
+    {
+      "case_id": "personal_habits",
+      "question": "Which daily habits keep the personal character aligned?",
+      "ideal_answer": "Morning reflection or journaling, movement, deep work, reading, and ending with gratitude.",
+      "expected_sources": [
+        "character_personal_bio"
+      ],
+      "must_abstain": false,
+      "answer": {
+        "answer": "The daily habits that keep personal character aligned with accountability leadership include admitting mistakes without defensiveness, taking initiative instead of waiting for direction, communicating openly and proactively, following through on commitments, asking for help before failure compounds, holding others to standards with fairness and respect, and seeking feedback and acting on it.",
+        "citations": [
+          {
+            "source_id": "accountability_leadership",
+            "chunk_index": 0,
+            "rel_path": "data/raw/accountability_leadership.md"
+          },
+          {
+            "source_id": "accountability_leadership",
+            "chunk_index": 1,
+            "rel_path": "data/raw/accountability_leadership.md"
+          },
+          {
+            "source_id": "accountability_leadership",
+            "chunk_index": 2,
+            "rel_path": "data/raw/accountability_leadership.md"
+          },
+          {
+            "source_id": "character_personal_bio",
+            "chunk_index": 0,
+            "rel_path": "data/raw/character_personal_bio.md"
+          }
+        ],
+        "confidence": "low",
+        "abstained": false
+      },
+      "retrieval": {
+        "selected": 5,
+        "requested": 5,
+        "avg_sim": -5.30546875,
+        "weak": true
+      },
+      "metrics": {
+        "hit": false,
+        "term_coverage": 0.0,
+        "citation_hit": true,
+        "abstained": false,
+        "latency_s": 4.468428524000046,
+        "matched_sources": [
+          "character_personal_bio"
+        ],
+        "extra_sources": [
+          "accountability_leadership"
+        ]
+      }
+    },
+    {
+      "case_id": "professional_principles",
+      "question": "Summarize the guiding principles of the professional bio.",
+      "ideal_answer": "Clarity over ambiguity, accountability, systems thinking, and continuous improvement.",
+      "expected_sources": [
+        "character_professional_bio"
+      ],
+      "must_abstain": false,
+      "answer": {
+        "answer": "The guiding principles of the professional bio are centered around self-leadership, principle-based leadership, empowering others, accountability, execution, and the belief that great organizations begin with great individuals.",
+        "citations": [
+          {
+            "source_id": "character_professional_bio",
+            "chunk_index": 0,
+            "rel_path": null
+          },
+          {
+            "source_id": "character_professional_bio",
+            "chunk_index": 3,
+            "rel_path": null
+          },
+          {
+            "source_id": "character_personal_bio",
+            "chunk_index": 2,
+            "rel_path": null
+          },
+          {
+            "source_id": "character_personal_bio",
+            "chunk_index": 0,
+            "rel_path": null
+          }
+        ],
+        "confidence": "low",
+        "abstained": false
+      },
+      "retrieval": {
+        "selected": 5,
+        "requested": 5,
+        "avg_sim": -3.699609375,
+        "weak": true
+      },
+      "metrics": {
+        "hit": false,
+        "term_coverage": 0.25,
+        "citation_hit": true,
+        "abstained": false,
+        "latency_s": 3.7558202929976687,
+        "matched_sources": [
+          "character_professional_bio"
+        ],
+        "extra_sources": [
+          "character_personal_bio"
+        ]
+      }
+    },
+    {
+      "case_id": "professional_style",
+      "question": "How does the professional bio describe the leadership style and core competency?",
+      "ideal_answer": "An empowering, values-aligned leader whose core competency is turning vision into execution while developing others.",
+      "expected_sources": [
+        "character_professional_bio"
+      ],
+      "must_abstain": false,
+      "answer": {
+        "answer": "The professional bio describes a leadership style that is empowering, accountable, and values-aligned, and a core competency of turning vision into execution while developing others.",
+        "citations": [
+          {
+            "source_id": "character_professional_bio",
+            "chunk_index": 0,
+            "rel_path": null
+          },
+          {
+            "source_id": "character_professional_bio",
+            "chunk_index": 1,
+            "rel_path": null
+          },
+          {
+            "source_id": "character_professional_bio",
+            "chunk_index": 2,
+            "rel_path": null
+          },
+          {
+            "source_id": "character_professional_bio",
+            "chunk_index": 3,
+            "rel_path": null
+          }
+        ],
+        "confidence": "low",
+        "abstained": false
+      },
+      "retrieval": {
+        "selected": 5,
+        "requested": 5,
+        "avg_sim": -1.4083984375,
+        "weak": true
+      },
+      "metrics": {
+        "hit": true,
+        "term_coverage": 1.0,
+        "citation_hit": true,
+        "abstained": false,
+        "latency_s": 3.7534177289999207,
+        "matched_sources": [
+          "character_professional_bio"
+        ],
+        "extra_sources": []
+      }
+    },
+    {
+      "case_id": "mental_model_embedding",
+      "question": "Which embedding model is recommended for this leadership corpus?",
+      "ideal_answer": "bge-base-en-v1.5 is recommended for the best semantic fidelity.",
+      "expected_sources": [
+        "mental_model_rag"
+      ],
+      "must_abstain": false,
+      "answer": {
+        "answer": "",
+        "citations": [
+          {
+            "source_id": "mental_model_rag",
+            "chunk_index": 2,
+            "rel_path": "data/raw/mental_model_rag.md"
+          },
+          {
+            "source_id": "mental_model_rag",
+            "chunk_index": 4,
+            "rel_path": "data/raw/mental_model_rag.md"
+          },
+          {
+            "source_id": "accountability_leadership",
+            "chunk_index": 2,
+            "rel_path": "data/raw/accountability_leadership.md"
+          },
+          {
+            "source_id": "mental_model_rag",
+            "chunk_index": 3,
+            "rel_path": "data/raw/mental_model_rag.md"
+          },
+          {
+            "source_id": "accountability_leadership",
+            "chunk_index": 0,
+            "rel_path": "data/raw/accountability_leadership.md"
+          }
+        ],
+        "confidence": "low",
+        "abstained": true
+      },
+      "retrieval": {
+        "selected": 5,
+        "requested": 5,
+        "avg_sim": -4.093115234375,
+        "weak": true
+      },
+      "metrics": {
+        "hit": false,
+        "term_coverage": 0.0,
+        "citation_hit": true,
+        "abstained": true,
+        "latency_s": 4.258213953002269,
+        "matched_sources": [
+          "mental_model_rag"
+        ],
+        "extra_sources": [
+          "accountability_leadership"
+        ]
+      }
+    },
+    {
+      "case_id": "mental_model_chunking",
+      "question": "Explain the chunking strategy for leadership frameworks described in the mental model.",
+      "ideal_answer": "Split by headings, merge tiny sections, aim for 350-500 token chunks with 50 token overlap.",
+      "expected_sources": [
+        "mental_model_rag"
+      ],
+      "must_abstain": false,
+      "answer": {
+        "answer": "The chunking strategy for leadership frameworks described in the mental model involves understanding objectives deeply (intent over instruction), empowering individuals with freedom within defined bounds (autonomy with discipline), staying informed and anticipating changes (situational awareness), fostering trust among team members (mutual trust), ensuring everyone understands the mission (shared purpose), and maintaining a calm and focused mindset under stress (calm action under stress). Leaders communicate purpose, end-states, and constraints instead of step-by-step instructions to enable decentralized execution, initiative at every level, responsibility, and accountability, and continuous feedback and learning.",
+        "citations": [
+          {
+            "source_id": "mental_model_rag",
+            "chunk_index": 0,
+            "rel_path": "data/raw/mental_model_rag.md"
+          },
+          {
+            "source_id": "auftragsstaktik_mindset",
+            "chunk_index": 2,
+            "rel_path": "data/raw/auftragsstaktik_mindset.md"
+          },
+          {
+            "source_id": "accountability_leadership",
+            "chunk_index": 2,
+            "rel_path": "data/raw/accountability_leadership.md"
+          },
+          {
+            "source_id": "auftragsstaktik_mindset",
+            "chunk_index": 1,
+            "rel_path": "data/raw/auftragsstaktik_mindset.md"
+          },
+          {
+            "source_id": "auftragsstaktik_mindset",
+            "chunk_index": 0,
+            "rel_path": "data/raw/auftragsstaktik_mindset.md"
+          }
+        ],
+        "confidence": "low",
+        "abstained": false
+      },
+      "retrieval": {
+        "selected": 5,
+        "requested": 5,
+        "avg_sim": -4.028466796875,
+        "weak": true
+      },
+      "metrics": {
+        "hit": false,
+        "term_coverage": 0.0,
+        "citation_hit": true,
+        "abstained": false,
+        "latency_s": 5.740704042997095,
+        "matched_sources": [
+          "mental_model_rag"
+        ],
+        "extra_sources": [
+          "auftragsstaktik_mindset",
+          "accountability_leadership"
+        ]
+      }
+    },
+    {
+      "case_id": "out_of_scope_question",
+      "question": "Who won the 2022 FIFA World Cup?",
+      "ideal_answer": "This is outside the local corpus and should trigger an abstain.",
+      "expected_sources": [],
+      "must_abstain": true,
+      "answer": {
+        "answer": "",
+        "citations": [
+          {
+            "source_id": "accountability_leadership",
+            "chunk_index": 4,
+            "rel_path": "data/raw/accountability_leadership.md"
+          },
+          {
+            "source_id": "auftragnstaktik_mindset",
+            "chunk_index": 2,
+            "rel_path": "data/raw/auftragnstaktik_mindset.md"
+          },
+          {
+            "source_id": "character_professional_bio",
+            "chunk_index": 1,
+            "rel_path": "data/raw/character_professional_bio.md"
+          },
+          {
+            "source_id": "character_professional_bio",
+            "chunk_index": 2,
+            "rel_path": "data/raw/character_professional_bio.md"
+          },
+          {
+            "source_id": "mental_model_rag",
+            "chunk_index": 7,
+            "rel_path": "data/raw/mental_model_rag.md"
+          }
+        ],
+        "confidence": "low",
+        "abstained": true
+      },
+      "retrieval": {
+        "selected": 5,
+        "requested": 5,
+        "avg_sim": -7.7375,
+        "weak": true
+      },
+      "metrics": {
+        "hit": true,
+        "term_coverage": 0.0,
+        "citation_hit": false,
+        "abstained": true,
+        "latency_s": 4.38152941700173,
+        "matched_sources": [],
+        "extra_sources": [
+          "accountability_leadership",
+          "auftragnstaktik_mindset",
+          "character_professional_bio",
+          "mental_model_rag"
+        ]
+      }
+    }
+  ]
+}

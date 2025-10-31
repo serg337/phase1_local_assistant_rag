@@ -1,6 +1,61 @@
-- q: "Core ideas of accountability leadership?"
-expected_terms: ["ownership", "responsibility", "clarity", "feedback", "cadence"]
-expect_doc_ids: ["accountability_leadership"]
-- q: "Auftragstaktik pillars"
-expected_terms: ["intent", "autonomy", "trust"]
-expect_doc_ids: ["auftragstaktik_mindset"]
+- id: accountability_pillars
+  question: "What are the core pillars of accountability leadership?"
+  ideal_answer: "Personal responsibility, clarity of expectations, radical honesty, consistent follow-through, and growth mindset."
+  expected_terms: ["personal responsibility", "clarity of expectations", "radical honesty", "follow-through", "growth mindset"]
+  expected_sources: ["accountability_leadership"]
+- id: accountability_daily
+  question: "List two daily practices that reinforce accountability leadership."
+  ideal_answer: "Start the day with intent and priorities, then close with reflection on wins, lessons, and next steps."
+  expected_terms: ["intent", "priorities", "reflection", "wins", "lessons"]
+  expected_sources: ["accountability_leadership"]
+- id: accountability_definition
+  question: "How does the document define accountability leadership?"
+  ideal_answer: "It is ownership with dignity—leading with responsibility, trust, and the courage to face reality."
+  expected_terms: ["ownership with dignity", "responsibility", "courage"]
+  expected_sources: ["accountability_leadership"]
+- id: auftrag_principles
+  question: "Name three core principles of the Auftragstaktik mindset."
+  ideal_answer: "Clarity of intent, decentralized execution, and initiative at every level."
+  expected_terms: ["clarity of intent", "decentralized execution", "initiative"]
+  expected_sources: ["auftragnstaktik_mindset"]
+- id: auftrag_behaviors
+  question: "Describe a daily practice encouraged by the Auftragstaktik mindset."
+  ideal_answer: "Start with mission clarity, communicate intent over control, trust others to execute, and reflect afterward."
+  expected_terms: ["mission clarity", "intent", "trust", "reflect"]
+  expected_sources: ["auftragnstaktik_mindset"]
+- id: personal_values
+  question: "What core values anchor the personal bio?"
+  ideal_answer: "Responsibility, integrity, courage, continuous improvement, and service."
+  expected_terms: ["responsibility", "integrity", "courage", "continuous improvement", "service"]
+  expected_sources: ["character_personal_bio"]
+- id: personal_habits
+  question: "Which daily habits keep the personal character aligned?"
+  ideal_answer: "Morning reflection or journaling, movement, deep work, reading, and ending with gratitude."
+  expected_terms: ["reflection", "journaling", "movement", "deep work", "gratitude"]
+  expected_sources: ["character_personal_bio"]
+- id: professional_principles
+  question: "Summarize the guiding principles of the professional bio."
+  ideal_answer: "Clarity over ambiguity, accountability, systems thinking, and continuous improvement."
+  expected_terms: ["clarity", "accountability", "systems thinking", "continuous improvement"]
+  expected_sources: ["character_professional_bio"]
+- id: professional_style
+  question: "How does the professional bio describe the leadership style and core competency?"
+  ideal_answer: "An empowering, values-aligned leader whose core competency is turning vision into execution while developing others."
+  expected_terms: ["empowering", "values-aligned", "turning vision into execution", "developing others"]
+  expected_sources: ["character_professional_bio"]
+- id: mental_model_embedding
+  question: "Which embedding model is recommended for this leadership corpus?"
+  ideal_answer: "bge-base-en-v1.5 is recommended for the best semantic fidelity."
+  expected_terms: ["bge-base-en-v1.5", "semantic fidelity"]
+  expected_sources: ["mental_model_rag"]
+- id: mental_model_chunking
+  question: "Explain the chunking strategy for leadership frameworks described in the mental model."
+  ideal_answer: "Split by headings, merge tiny sections, aim for 350-500 token chunks with 50 token overlap."
+  expected_terms: ["headings", "merge", "350-500", "50 token overlap"]
+  expected_sources: ["mental_model_rag"]
+- id: out_of_scope_question
+  question: "Who won the 2022 FIFA World Cup?"
+  ideal_answer: "This is outside the local corpus and should trigger an abstain."
+  expected_terms: []
+  expected_sources: []
+  must_abstain: true

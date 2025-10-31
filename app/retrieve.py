@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
+import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -11,6 +13,7 @@ from app.bm25 import BM25Index
 from app.config_loader import load_yaml_with_env
 from app.hybrid_retriever import FUSERS
 from app.store import VectorStore  # your existing vector store wrapper
+from app.cache import get_cache_manager
 try:
     from app.rerank import Reranker  # optional
 except Exception:
@@ -62,20 +65,70 @@ def _avg(values: List[float]) -> float:
     return sum(values) / max(1, len(values))
 
 
-def _format_context(chunks: List[Dict[str, Any]]) -> str:
+def _context_settings(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    ctx_cfg = _cfg_get(cfg, "retrieval.context", {}) or {}
+    return {
+        "ordering": ctx_cfg.get("ordering", "score_desc"),
+        "separator": ctx_cfg.get("separator") or _cfg_get(cfg, "retrieval.separator", "\n\n---\n\n"),
+        "header_template": ctx_cfg.get(
+            "header_template", "### Source: {doc_id} (chunk {chunk_id}) [{source}]"
+        ),
+        "max_tokens": int(
+            ctx_cfg.get("max_tokens") or _cfg_get(cfg, "retrieval.max_context_tokens", 1600)
+        ),
+    }
+
+
+def _sort_chunks(chunks: List[Dict[str, Any]], ordering: str) -> List[Dict[str, Any]]:
+    if ordering == "score_asc":
+        return sorted(chunks, key=lambda x: float(x.get("score", 0.0)))
+    if ordering == "doc_id":
+        return sorted(
+            chunks,
+            key=lambda x: (
+                (x.get("metadata", {}) or {}).get("doc_id"),
+                float(x.get("score", 0.0)),
+            ),
+        )
+    if ordering == "chunk_id":
+        return sorted(
+            chunks,
+            key=lambda x: (
+                (x.get("metadata", {}) or {}).get("chunk_id", 0),
+                -float(x.get("score", 0.0)),
+            ),
+        )
+    # default -> score_desc
+    return sorted(chunks, key=lambda x: float(x.get("score", 0.0)), reverse=True)
+
+
+def _format_context(chunks: List[Dict[str, Any]], cfg: Dict[str, Any]) -> str:
     """
     Human-and-model-friendly context pack with lightweight provenance headers.
     """
-    lines: List[str] = []
-    for i, ch in enumerate(chunks, start=1):
+    settings = _context_settings(cfg)
+    ordered = _sort_chunks(chunks, settings["ordering"])
+    sep = settings["separator"]
+    header = settings["header_template"]
+    max_chars = int(settings["max_tokens"]) * 4  # rough heuristic: 4 chars per token
+
+    parts: List[str] = []
+    total_chars = 0
+    for ch in ordered:
         m = ch.get("metadata", {}) or {}
         src = m.get("source") or m.get("rel_path") or "unknown"
         did = m.get("doc_id", "doc")
         cid = m.get("chunk_id", "0")
-        lines.append(f"### Source: {did} (chunk {cid}) [{src}]")
-        lines.append(ch.get("text", "").strip())
-        lines.append("")  # blank line
-    return "\n".join(lines).strip()
+        block = f"{header.format(doc_id=did, chunk_id=cid, source=src)}\n{ch.get('text', '').strip()}"
+        block_chars = len(block)
+        if total_chars and total_chars + len(sep) + block_chars > max_chars:
+            break
+        if total_chars:
+            parts.append(sep)
+            total_chars += len(sep)
+        parts.append(block)
+        total_chars += block_chars
+    return "".join(parts)
 
 
 def _make_citations(chunks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -269,7 +322,24 @@ def retrieve(query: str, cfg: Dict[str, Any], vs: Optional[VectorStore] = None) 
       }
     """
     store = vs or VectorStore(cfg)
+    cache_manager = get_cache_manager(cfg)
+    retrieval_cache = getattr(cache_manager, "retrieval_cache", None)
+    cache_key = None
+    if retrieval_cache is not None:
+        cache_key = json.dumps(
+            {
+                "query": query,
+                "top_k": _cfg_get(cfg, "retrieval.top_k", 5),
+                "where": _cfg_get(cfg, "retrieval.where", {}),
+            },
+            sort_keys=True,
+        )
+        cached_payload = retrieval_cache.get(cache_key)
+        if cached_payload is not None:
+            return copy.deepcopy(cached_payload)
+
     use_hybrid = bool(_cfg_get(cfg, "retrieval.hybrid.enabled", True))
+    start = time.perf_counter()
 
     # Run hybrid pipeline (fallback to dense-only if hybrid disabled or cache missing)
     if use_hybrid:
@@ -291,7 +361,7 @@ def retrieve(query: str, cfg: Dict[str, Any], vs: Optional[VectorStore] = None) 
         )
 
     # Build prompt payload
-    context = _format_context(chunks)
+    context = _format_context(chunks, cfg)
     citations = _make_citations(chunks)
     payload = {
         "context": context,
@@ -302,12 +372,18 @@ def retrieve(query: str, cfg: Dict[str, Any], vs: Optional[VectorStore] = None) 
             "avg_sim": stats.avg_sim,
             "weak": stats.weak,
         },
+        "timings": {
+            "retrieve_ms": round((time.perf_counter() - start) * 1000, 2)
+        },
     }
     # Optional: print a concise retrieval preview (keeps your prior CLI vibe)
     try:
         print(f"Selected {stats.selected} chunks | avg_sim={stats.avg_sim:.3f} | weak={stats.weak}\n\n--- Context Preview ---\n\n{context[:800]}{'...' if len(context) > 800 else ''}\n")
     except Exception:
         pass
+
+    if retrieval_cache is not None and cache_key is not None:
+        retrieval_cache.set(cache_key, copy.deepcopy(payload))
 
     return payload
 
@@ -326,14 +402,48 @@ def main() -> int:
         dest="top_k",
         help="Override retrieval.top_k for this run.",
     )
+    ap.add_argument(
+        "--dense-only",
+        action="store_true",
+        help="Disable BM25+fusion and use dense vectors only for this run.",
+    )
+    ap.add_argument(
+        "--metadata",
+        action="append",
+        default=[],
+        metavar="FIELD=VALUE",
+        help="Apply a metadata equality filter (can be passed multiple times).",
+    )
+    ap.add_argument(
+        "--ordering",
+        choices=["score_desc", "score_asc", "doc_id", "chunk_id"],
+        help="Override retrieval.context.ordering temporarily.",
+    )
+    ap.add_argument(
+        "--debug",
+        action="store_true",
+        help="Print the retrieval payload JSON (in addition to the preview).",
+    )
     args = ap.parse_args()
 
     cfg = load_yaml_with_env(args.config)
     if args.top_k is not None:
         cfg.setdefault("retrieval", {})["top_k"] = int(args.top_k)
+    if args.dense_only:
+        cfg.setdefault("retrieval", {}).setdefault("hybrid", {})["enabled"] = False
+    if args.metadata:
+        where = cfg.setdefault("retrieval", {}).setdefault("where", {})
+        for item in args.metadata:
+            if "=" not in item:
+                continue
+            key, val = item.split("=", 1)
+            where[key.strip()] = val.strip()
+    if args.ordering:
+        cfg.setdefault("retrieval", {}).setdefault("context", {})["ordering"] = args.ordering
 
     payload = retrieve(args.query, cfg)
-    print(json.dumps(payload, indent=2))
+    if args.debug:
+        print(json.dumps(payload, indent=2))
     return 0
 
 

@@ -41,7 +41,7 @@ ingestion:
 # -----------------------------
 embeddings:
   runner: "local" # "local" | "vllm-embeddings" (future)
-  model: "${EMBED_MODEL_ID}"
+  model: "${EMBED_MODEL_ID:-BAAI/bge-base-en-v1.5}"
   batch_size: 64
   normalize: true
   device: "cpu" # set to "cuda" if you want GPU embeddings
@@ -65,23 +65,26 @@ retrieval:
   mmr_lambda: 0.5 # 0 = relevance-only, 1 = diversity-heavy
   pool_multiplier: 4 # candidate pool = top_k * multiplier
   where: {} # must be an object; avoid null/None
-  max_context_tokens: 1600
-  separator: "\n\n---\n\n"
-  min_similarity: 0.40 # per-chunk similarity floor
-  min_avg_topk_similarity: 0.45 # average similarity floor across selected k
+  context:
+    ordering: "score_desc"
+    separator: "\n\n---\n\n"
+    header_template: "### Source: {doc_id} (chunk {chunk_id}) [{source}]"
+    max_tokens: 1600
+  min_similarity: 0.28 # per-chunk similarity floor
+  min_avg_topk_similarity: 0.34 # average similarity floor across selected k
 
   # NEW — Hybrid retrieval (dense + BM25) with fusion
   hybrid:
     enabled: true
-    dense_k: 8 # candidates from Chroma
-    bm25_k: 12 # candidates from BM25
+    dense_k: 16 # candidates from Chroma
+    bm25_k: 24 # candidates from BM25
     fuse: "reciprocal_rank_fusion" # or "sum_zscore"
 
   # NEW — Optional local reranker (e.g., BGE); leave disabled if deps not installed
   rerank:
-    enabled: false
-    model: "bge-reranker-base" # only used if enabled=true
-    top_k: 5
+    enabled: true
+    model: "BAAI/bge-reranker-base" # only used if enabled=true
+    top_k: 6
 
 # -----------------------------
 # ANSWERING (used by app/rag_answer.py)
@@ -115,7 +118,7 @@ query_rewrite:
 # VLLM SERVER (OpenAI-compatible endpoints)
 # -----------------------------
 vllm:
-  base_url: "http://127.0.0.1:8000"
+  base_url: "${VLLM_BASE_URL:-http://127.0.0.1:8001}"
   endpoints:
     chat_completions: "/v1/chat/completions"
     embeddings: "/v1/embeddings"
@@ -126,6 +129,14 @@ vllm:
 guards:
   enforce_similarity_threshold: true
   refuse_out_of_scope: true
+  pii_scanning:
+    enabled: true
+    block_emails: true
+    block_phone_numbers: true
+  blocklist_patterns:
+    - "(?i)password"
+    - "(?i)social security"
+  source_only_mode: false
 
 logging:
   level: "INFO"
@@ -138,3 +149,17 @@ logging:
 outputs:
   dir: "outputs"
   filename_pattern: "answer_{yyyy-mm-dd_HHMMSS}.json"
+
+# -----------------------------
+# PERFORMANCE (caching & telemetry)
+# -----------------------------
+performance:
+  cache:
+    retrieval:
+      enabled: true
+      max_size: 128
+    answer:
+      enabled: true
+      max_size: 64
+  telemetry:
+    tokens_per_sec: true

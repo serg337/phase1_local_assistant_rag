@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Tuple
 
 from app.store import VectorStore
+from app.cache import invalidate_all
 
 # Prefer the env-expanding loader from Module 2; fallback to plain YAML if missing
 try:
@@ -303,6 +304,7 @@ def ingest(cfg: Dict[str, Any]) -> Tuple[int, int]:
     # Write BM25 cache
     cached = write_chunk_cache(cache_path, all_records)
 
+    invalidate_all()
     print(f"Ingested {upserted} chunks from {len(files)} files into Chroma.")
     print(f"Wrote {cached} chunk rows to cache: {cache_path}")
     return (len(files), upserted)

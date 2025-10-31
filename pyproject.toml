@@ -1,0 +1,15 @@
+[project]
+name = "phase1-local-assistant-rag"
+version = "0.1.0"
+requires-python = ">=3.11"
+
+[tool.black]
+line-length = 100
+target-version = ["py311"]
+
+[tool.ruff]
+line-length = 100
+src = ["app", "tests"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
